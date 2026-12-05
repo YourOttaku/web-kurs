@@ -3,192 +3,199 @@
 namespace App\Services;
 
 use App\Exceptions\TheMealDbException;
-use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
-use Illuminate\Support\Facades\Log;
-use Throwable;
 
 class TheMealDbClient
 {
-    private string $baseUrl;
-    private int $timeout;
+    private readonly string $baseUrl;
 
-    public function __construct()
+    private readonly int $timeoutSeconds;
+
+    public function __construct(?string $baseUrl = null, ?int $timeoutSeconds = null)
     {
-        $url = rtrim((string) config('services.themealdb.base_url', 'https://www.themealdb.com/api/json/v1'), '/');
-        $key = trim((string) config('services.themealdb.api_key', '1'));
+        $defaultUrl = function_exists('config')
+            ? (string) config('services.themealdb.base_url', 'https://www.themealdb.com/api/json/v1/1')
+            : 'https://www.themealdb.com/api/json/v1/1';
 
-        $this->baseUrl = "{$url}/{$key}";
-        $this->timeout = (int) config('services.themealdb.timeout', 15);
-    }
+        $defaultTimeout = function_exists('config')
+            ? (int) config('services.themealdb.timeout', 15)
+            : 15;
 
-    private function client(): PendingRequest
-    {
-        return Http::baseUrl($this->baseUrl)
-            ->timeout($this->timeout)
-            ->acceptJson()
-            ->retry(3, 500, throw: false);
+        $this->baseUrl = rtrim($baseUrl ?? $defaultUrl, '/');
+        $this->timeoutSeconds = $timeoutSeconds ?? $defaultTimeout;
     }
 
     /**
-     * @return list<array{
-     *     external_id: ?string,
-     *     name: string,
-     *     image_url: ?string,
-     *     description: ?string
-     * }>
+     * Список усіх категорій (categories.php).
+     *
+     * @return array<int, array{name: string, description: ?string}>
      */
     public function getCategories(): array
     {
-        $data = $this->get('/categories.php');
+        $data = $this->request('categories.php');
+        $categories = $data['categories'] ?? [];
 
-        if (!isset($data['categories']) || !is_array($data['categories'])) {
+        if (! is_array($categories)) {
             return [];
         }
 
-        $categories = [];
+        $result = [];
 
-        foreach ($data['categories'] as $item) {
-            if (!is_array($item)) {
+        foreach ($categories as $item) {
+            if (! is_array($item)) {
                 continue;
             }
 
             $name = trim((string) ($item['strCategory'] ?? ''));
+
             if ($name === '') {
                 continue;
             }
 
-            $rawId = $item['idCategory'] ?? null;
+            $description = trim((string) ($item['strCategoryDescription'] ?? ''));
 
-            $categories[] = [
-                'external_id' => $rawId !== null && $rawId !== '' ? (string) $rawId : null,
-                'name'        => $name,
-                'image_url'   => $this->nullableString($item['strCategoryThumb'] ?? null),
-                'description' => $this->nullableString($item['strCategoryDescription'] ?? null),
+            $result[] = [
+                'name' => $name,
+                'description' => $description !== '' ? $description : null,
             ];
         }
 
-        return $categories;
+        return $result;
     }
 
     /**
-     * @return list<array{
-     *     external_meal_id: string,
-     *     title: string,
-     *     image_url: ?string
-     * }>
-     */
-    public function getMealsByCategory(string $category): array
-    {
-        $category = trim($category);
-        if ($category === '') {
-            return [];
-        }
-
-        $data = $this->get('/filter.php', ['c' => $category]);
-
-        if (empty($data['meals']) || !is_array($data['meals'])) {
-            return [];
-        }
-
-        $meals = [];
-
-        foreach ($data['meals'] as $meal) {
-            if (!is_array($meal)) {
-                continue;
-            }
-
-            $id = trim((string) ($meal['idMeal'] ?? ''));
-            $title = trim((string) ($meal['strMeal'] ?? ''));
-
-            if ($id === '' || $title === '') {
-                continue;
-            }
-
-            $meals[] = [
-                'external_meal_id' => $id,
-                'title'            => $title,
-                'image_url'        => $this->nullableString($meal['strMealThumb'] ?? null),
-            ];
-        }
-
-        return $meals;
-    }
-
-    /**
-     * @return ?array{
-     *     external_meal_id: string,
-     *     title: string,
-     *     category: ?string,
-     *     instructions: string,
-     *     image_url: ?string,
-     *     ingredients: list<array{name: string, measure_raw: ?string}>
-     * }
-     */
-    public function getMealById(string $mealId): ?array
-    {
-        $mealId = trim($mealId);
-        if ($mealId === '') {
-            return null;
-        }
-
-        $data = $this->get('/lookup.php', ['i' => $mealId]);
-
-        if (empty($data['meals'][0]) || !is_array($data['meals'][0])) {
-            return null;
-        }
-
-        $rawMeal = $data['meals'][0];
-        $id = trim((string) ($rawMeal['idMeal'] ?? ''));
-        $title = trim((string) ($rawMeal['strMeal'] ?? ''));
-
-        if ($id === '' || $title === '') {
-            return null;
-        }
-
-        return [
-            'external_meal_id' => $id,
-            'title'            => $title,
-            'category'         => $this->nullableString($rawMeal['strCategory'] ?? null),
-            'instructions'     => trim((string) ($rawMeal['strInstructions'] ?? '')),
-            'image_url'        => $this->nullableString($rawMeal['strMealThumb'] ?? null),
-            'ingredients'      => $this->extractIngredients($rawMeal),
-        ];
-    }
-
-    /**
-     * @return list<array{
-     *     external_id: ?string,
-     *     name: string,
-     *     description: ?string
-     * }>
+     * Довідник усіх відомих інгредієнтів (list.php?i=list).
+     *
+     * @return array<int, array{name: string}>
      */
     public function getAllIngredients(): array
     {
-        $data = $this->get('/list.php', ['i' => 'list']);
+        $data = $this->request('list.php', ['i' => 'list']);
+        $meals = $data['meals'] ?? [];
 
-        if (empty($data['meals']) || !is_array($data['meals'])) {
+        if (! is_array($meals)) {
             return [];
         }
 
-        $ingredients = [];
+        $result = [];
 
-        foreach ($data['meals'] as $item) {
-            if (!is_array($item)) {
+        foreach ($meals as $item) {
+            if (! is_array($item)) {
                 continue;
             }
 
             $name = trim((string) ($item['strIngredient'] ?? ''));
+
             if ($name === '') {
                 continue;
             }
 
-            $rawId = $item['idIngredient'] ?? null;
+            $result[] = [
+                'name' => $name,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Короткий список страв за назвою категорії (filter.php?c=...).
+     *
+     * @return array<int, array{external_meal_id: string, title: string, image_url: ?string}>
+     */
+    public function getMealsByCategory(string $category): array
+    {
+        $data = $this->request('filter.php', ['c' => $category]);
+        $meals = $data['meals'] ?? [];
+
+        if (! is_array($meals)) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($meals as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $id = trim((string) ($item['idMeal'] ?? ''));
+
+            if ($id === '') {
+                continue;
+            }
+
+            $thumb = trim((string) ($item['strMealThumb'] ?? ''));
+
+            $result[] = [
+                'external_meal_id' => $id,
+                'title' => trim((string) ($item['strMeal'] ?? '')),
+                'image_url' => $thumb !== '' ? $thumb : null,
+            ];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Детальна інформація про страву за ID (lookup.php?i=...)
+     * із парсингом динамічних ключів strIngredient1..20 та strMeasure1..20.
+     *
+     * @return array{
+     *     external_meal_id: string,
+     *     title: string,
+     *     category: ?string,
+     *     instructions: ?string,
+     *     image_url: ?string,
+     *     ingredients: array<int, array{name: string, measure_raw: ?string}>
+     * }|null
+     */
+    public function getMealById(string $id): ?array
+    {
+        $data = $this->request('lookup.php', ['i' => $id]);
+        $meals = $data['meals'] ?? null;
+
+        if (! is_array($meals) || ! isset($meals[0]) || ! is_array($meals[0])) {
+            return null;
+        }
+
+        $raw = $meals[0];
+        $category = trim((string) ($raw['strCategory'] ?? ''));
+        $thumb = trim((string) ($raw['strMealThumb'] ?? ''));
+
+        return [
+            'external_meal_id' => trim((string) ($raw['idMeal'] ?? '')),
+            'title' => trim((string) ($raw['strMeal'] ?? '')),
+            'category' => $category !== '' ? $category : null,
+            'instructions' => isset($raw['strInstructions']) ? (string) $raw['strInstructions'] : null,
+            'image_url' => $thumb !== '' ? $thumb : null,
+            'ingredients' => $this->extractIngredients($raw),
+        ];
+    }
+
+    /**
+     * Розбирає плоскі поля strIngredient1..20 та strMeasure1..20 у нормалізований список.
+     *
+     * @param  array<string, mixed>  $raw
+     * @return array<int, array{name: string, measure_raw: ?string}>
+     */
+    private function extractIngredients(array $raw): array
+    {
+        $ingredients = [];
+
+        for ($i = 1; $i <= 20; $i++) {
+            $name = trim((string) ($raw["strIngredient{$i}"] ?? ''));
+
+            if ($name === '') {
+                continue;
+            }
+
+            $measure = trim((string) ($raw["strMeasure{$i}"] ?? ''));
 
             $ingredients[] = [
-                'external_id' => $rawId !== null && $rawId !== '' ? (string) $rawId : null,
-                'name'        => $name,
-                'description' => $this->nullableString($item['strDescription'] ?? null),
+                'name' => $name,
+                'measure_raw' => $measure !== '' ? $measure : null,
             ];
         }
 
@@ -196,74 +203,32 @@ class TheMealDbClient
     }
 
     /**
-     * @param  array<string, mixed>  $rawMeal
-     * @return list<array{name: string, measure_raw: ?string}>
-     */
-    private function extractIngredients(array $rawMeal): array
-    {
-        $parsed = [];
-
-        for ($i = 1; $i <= 20; $i++) {
-            $ingredient = trim((string) ($rawMeal["strIngredient{$i}"] ?? ''));
-            $measure = $this->nullableString($rawMeal["strMeasure{$i}"] ?? null);
-
-            if ($ingredient === '') {
-                continue;
-            }
-
-            $parsed[] = [
-                'name'        => $ingredient,
-                'measure_raw' => $measure,
-            ];
-        }
-
-        return $parsed;
-    }
-
-    private function nullableString(mixed $value): ?string
-    {
-        if (!is_string($value) && !is_scalar($value)) {
-            return null;
-        }
-
-        $trimmed = trim((string) $value);
-
-        return $trimmed === '' ? null : $trimmed;
-    }
-
-    /**
      * @param  array<string, scalar>  $query
      * @return array<string, mixed>
      */
-    private function get(string $endpoint, array $query = []): array
+    private function request(string $endpoint, array $query = []): array
     {
-        try {
-            $response = $this->client()->get($endpoint, $query);
-        } catch (Throwable $e) {
-            Log::error('TheMealDB connection error', [
-                'endpoint' => $endpoint,
-                'query'    => $query,
-                'message'  => $e->getMessage(),
-            ]);
+        $url = $this->baseUrl.'/'.ltrim($endpoint, '/');
 
-            throw TheMealDbException::connectionFailed($endpoint, $e);
+        try {
+            $response = Http::acceptJson()
+                ->timeout($this->timeoutSeconds)
+                ->retry(2, 200, throw: false)
+                ->get($url, $query);
+        } catch (ConnectionException $e) {
+            throw new TheMealDbException("Не вдалося підключитися до TheMealDB ({$endpoint}): ".$e->getMessage(), 0, $e);
         }
 
         if ($response->failed()) {
-            Log::warning('TheMealDB HTTP error', [
-                'endpoint' => $endpoint,
-                'status'   => $response->status(),
-            ]);
-
-            throw TheMealDbException::requestFailed($endpoint, $response->status());
+            throw new TheMealDbException("Помилка відповіді TheMealDB ({$endpoint}): HTTP {$response->status()}");
         }
 
-        $json = $response->json();
+        $data = $response->json();
 
-        if (!is_array($json)) {
-            throw TheMealDbException::invalidPayload($endpoint);
+        if (! is_array($data)) {
+            throw new TheMealDbException("Некоректний JSON у відповіді TheMealDB ({$endpoint})");
         }
 
-        return $json;
+        return $data;
     }
 }
