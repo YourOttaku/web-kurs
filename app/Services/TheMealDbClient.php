@@ -14,15 +14,23 @@ class TheMealDbClient
 
     public function __construct(?string $baseUrl = null, ?int $timeoutSeconds = null)
     {
-        $defaultUrl = function_exists('config')
-            ? (string) config('services.themealdb.base_url', 'https://www.themealdb.com/api/json/v1/1')
-            : 'https://www.themealdb.com/api/json/v1/1';
+        if ($baseUrl !== null) {
+            $this->baseUrl = rtrim($baseUrl, '/');
+        } elseif (function_exists('config')) {
+            $rawBase = rtrim((string) config('services.themealdb.base_url', 'https://www.themealdb.com/api/json/v1'), '/');
+            $apiKey = trim((string) config('services.themealdb.api_key', '1'), '/');
+
+            $this->baseUrl = ($apiKey !== '' && ! str_ends_with($rawBase, '/'.$apiKey))
+                ? "{$rawBase}/{$apiKey}"
+                : $rawBase;
+        } else {
+            $this->baseUrl = 'https://www.themealdb.com/api/json/v1/1';
+        }
 
         $defaultTimeout = function_exists('config')
             ? (int) config('services.themealdb.timeout', 15)
             : 15;
 
-        $this->baseUrl = rtrim($baseUrl ?? $defaultUrl, '/');
         $this->timeoutSeconds = $timeoutSeconds ?? $defaultTimeout;
     }
 
