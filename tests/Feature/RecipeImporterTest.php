@@ -22,7 +22,6 @@ class RecipeImporterTest extends TestCase
             'title' => 'Teriyaki Chicken Casserole',
             'category' => 'Chicken',
             'instructions' => 'Mix everything and bake.',
-            'image_url' => 'https://example.com/img.jpg',
             'ingredients' => [
                 ['name' => 'Soy Sauce', 'measure_raw' => '3/4 cup'],
                 ['name' => 'Chicken Breasts', 'measure_raw' => '2'],
@@ -107,11 +106,11 @@ class RecipeImporterTest extends TestCase
     {
         $this->mock(TheMealDbClient::class, function ($mock) {
             $mock->shouldReceive('getCategories')->once()->andReturn([
-                ['external_id' => '1', 'name' => 'Chicken', 'image_url' => null, 'description' => 'Chicken dishes'],
-                ['external_id' => '2', 'name' => 'Seafood', 'image_url' => null, 'description' => 'Fish'],
+                ['external_id' => '1', 'name' => 'Chicken', 'description' => 'Chicken dishes'],
+                ['external_id' => '2', 'name' => 'Seafood', 'description' => 'Fish'],
             ]);
             $mock->shouldReceive('getMealsByCategory')->with('Chicken')->once()->andReturn([
-                ['external_meal_id' => '52772', 'title' => 'Teriyaki', 'image_url' => null],
+                ['external_meal_id' => '52772', 'title' => 'Teriyaki'],
             ]);
             $mock->shouldReceive('getMealById')->with('52772')->once()->andReturn($this->meal());
         });
@@ -127,7 +126,6 @@ class RecipeImporterTest extends TestCase
     {
         $this->mock(TheMealDbClient::class, function ($mock) {
             $mock->shouldReceive('getCategories')->once()->andReturn([
-                ['external_id' => '1', 'name' => 'Chicken', 'image_url' => null, 'description' => null],
             ]);
             $mock->shouldReceive('getMealsByCategory')->never();
         });
