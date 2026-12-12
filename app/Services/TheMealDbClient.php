@@ -110,7 +110,7 @@ class TheMealDbClient
     /**
      * Короткий список страв за назвою категорії (filter.php?c=...).
      *
-     * @return array<int, array{external_meal_id: string, title: string, image_url: ?string}>
+     * @return array<int, array{external_meal_id: string, title: string: ?string}>
      */
     public function getMealsByCategory(string $category): array
     {
@@ -134,12 +134,10 @@ class TheMealDbClient
                 continue;
             }
 
-            $thumb = trim((string) ($item['strMealThumb'] ?? ''));
 
             $result[] = [
                 'external_meal_id' => $id,
                 'title' => trim((string) ($item['strMeal'] ?? '')),
-                'image_url' => $thumb !== '' ? $thumb : null,
             ];
         }
 
@@ -155,7 +153,6 @@ class TheMealDbClient
      *     title: string,
      *     category: ?string,
      *     instructions: ?string,
-     *     image_url: ?string,
      *     ingredients: array<int, array{name: string, measure_raw: ?string}>
      * }|null
      */
@@ -170,14 +167,12 @@ class TheMealDbClient
 
         $raw = $meals[0];
         $category = trim((string) ($raw['strCategory'] ?? ''));
-        $thumb = trim((string) ($raw['strMealThumb'] ?? ''));
 
         return [
             'external_meal_id' => trim((string) ($raw['idMeal'] ?? '')),
             'title' => trim((string) ($raw['strMeal'] ?? '')),
             'category' => $category !== '' ? $category : null,
             'instructions' => isset($raw['strInstructions']) ? (string) $raw['strInstructions'] : null,
-            'image_url' => $thumb !== '' ? $thumb : null,
             'ingredients' => $this->extractIngredients($raw),
         ];
     }

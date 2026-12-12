@@ -48,7 +48,6 @@ Table recipes {
   title varchar [not null]
   category_id bigint [not null]
   instructions text [not null]
-  image_url varchar(500) [null]
   cooking_time_minutes smallint [null]
   total_ingredients_count smallint [not null, default: 0]
   created_at timestamp

@@ -110,7 +110,7 @@ class RecipeImporter
     # зберігає одну страву (формат TheMealDbClient::getMealById) однією транзакцією
     # повторний імпорт тієї ж страви оновлює її, а не дублює
     #
-    # @param  array{external_meal_id: string, title: string, category?: ?string, instructions?: ?string, image_url?: ?string, ingredients?: array<int, array{name: string, measure_raw?: ?string}>}  $meal
+    # @param  array{external_meal_id: string, title: string, category?: ?string, instructions?: ?string: ?string, ingredients?: array<int, array{name: string, measure_raw?: ?string}>}  $meal
 
     public function importMeal(array $meal): Recipe
     {
@@ -132,7 +132,6 @@ class RecipeImporter
                     'title' => $title,
                     'category_id' => $category->id,
                     'instructions' => trim((string) ($meal['instructions'] ?? '')) ?: '—',
-                    'image_url' => $meal['image_url'] ?? null,
                 ]
             );
 

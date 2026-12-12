@@ -14,7 +14,6 @@ return new class extends Migration
             $table->string('title');
             $table->foreignId('category_id')->constrained()->restrictOnDelete(); # індекс створюється автоматично
             $table->text('instructions');
-            $table->string('image_url', 500)->nullable();
             $table->unsignedSmallInteger('cooking_time_minutes')->nullable();
             $table->unsignedSmallInteger('total_ingredients_count')->default(0);
             $table->timestamps();

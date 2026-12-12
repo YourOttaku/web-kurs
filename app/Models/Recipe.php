@@ -16,7 +16,6 @@ class Recipe extends Model
         'title',
         'category_id',
         'instructions',
-        'image_url',
         'cooking_time_minutes',
         'total_ingredients_count',
     ];
@@ -33,8 +32,8 @@ class Recipe extends Model
             ->withTimestamps();
     }
 
-    # перерахувати total_ingredients_count за фактичною кількістю рядків у pivot.
-    # викликати після attach()/sync() (імпортер).
+    # перерахувати total_ingredients_count за фактичною к-кістю рядків
+    # викликати після attach()/sync()
     public function refreshIngredientsCount(): void
     {
         $this->update(['total_ingredients_count' => $this->ingredients()->count()]);

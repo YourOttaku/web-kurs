@@ -17,7 +17,6 @@ class RecipeFactory extends Factory
             'title' => fake()->sentence(3),
             'category_id' => Category::factory(),
             'instructions' => fake()->paragraphs(3, true),
-            'image_url' => 'https://www.themealdb.com/images/media/meals/placeholder.jpg',
             'cooking_time_minutes' => fake()->numberBetween(10, 120),
             'total_ingredients_count' => 0,
         ];
