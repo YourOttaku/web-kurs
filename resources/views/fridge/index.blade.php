@@ -6,9 +6,9 @@
     <title>Мій холодильник</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="bg-slate-50 text-slate-800 min-h-screen">
+<body class="bg-gradient-to-b from-emerald-50/60 via-slate-50 to-slate-100 text-slate-900 min-h-screen py-10 px-4">
     <div class="max-w-4xl mx-auto px-4 py-8">
-        <div class="mb-6">
+        <div class="mb-6 text-center">
             <h1 class="text-2xl font-bold text-slate-900">Мій холодильник</h1>
             <p class="text-sm text-slate-600 mt-1">
                 Позначте продукти, які є вдома, щоб підібрати доступні страви.
@@ -75,7 +75,7 @@
             <div class="mt-6 flex justify-end">
                 <button
                     type="submit"
-                    class="rounded-lg bg-emerald-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700 transition"
+                    class="rounded-lg bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2.5 text-sm font-semibold text-white hover:from-emerald-700 hover:to-teal-700 transition"
                 >
                     Знайти рецепти
                 </button>

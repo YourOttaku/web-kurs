@@ -71,17 +71,6 @@
                         <p class="text-sm text-slate-500 mt-3">
                             Наявно інгредієнтів: {{ $matchedCount }} із {{ $totalCount }}
                         </p>
-
-                        @if (! empty($recipe->instructions))
-                            <details class="mt-3 text-sm text-slate-600">
-                                <summary class="cursor-pointer font-medium text-emerald-700 hover:text-emerald-800">
-                                    Показати інструкцію приготування
-                                </summary>
-                                <p class="mt-2 whitespace-pre-line leading-relaxed text-slate-700 bg-slate-50 p-3 rounded-lg border border-slate-100">
-                                    {{ $recipe->instructions }}
-                                </p>
-                            </details>
-                        @endif
                     </div>
                 @endforeach
             </div>
